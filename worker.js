@@ -13,10 +13,19 @@ export default {
     if (inter.type === 1) return res({ type: 1 });
 
     if (inter.type === 2 && inter.data?.name === "lottery_setup") {
+      const prizeListText = await getPrizeListText(env.DB);
       return res({
         type: 4,
         data: {
-          content: "🎉 **ギルドプレゼント抽選会**\n・参加：「抽選に参加」を押してください（1人1番号・重複なし）\n・管理者：「景品に数字を抽選」→「結果発表」\n・次回の準備：「抽選リセット」（管理者のみ）",
+          content: [
+            "🎉 **ギルドプレゼント抽選会**",
+            "・参加：「抽選に参加」を押してください（1人1番号・重複なし）",
+            "・管理者：「景品に数字を抽選」→「結果発表」",
+            "・次回の準備：「抽選リセット」（管理者のみ）",
+            "",
+            "🎁 **今回の景品一覧**",
+            prizeListText,
+          ].join("\n"),
           components: [{
             type: 1,
             components: [
@@ -61,7 +70,20 @@ function isAdmin(inter) {
 }
 
 function res(obj) {
-  return new Response(JSON.stringify(obj), { status: 200, headers: { "Content-Type": "application/json" } });
+  if (obj && obj.type === 4 && obj.data && !obj.data.flags) {
+    obj.data.flags = 64;
+  }
+  return new Response(JSON.stringify(obj), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+async function getPrizeListText(db) {
+  const r = await db.prepare("SELECT id, prize_name FROM prizes ORDER BY id ASC").all();
+  const prizes = r.results || [];
+  if (!prizes.length) return "※ まだ景品が登録されていません。";
+  return prizes.map((p, idx) => `${idx + 1}. ${p.prize_name}`).join("\n");
 }
 
 async function join(db, uid, name, max) {
@@ -113,7 +135,14 @@ async function announce(db) {
 async function resetLottery(db) {
   await db.prepare("DELETE FROM participants").run();
   await db.prepare("UPDATE prizes SET winning_number = NULL").run();
-  return "🧹 **抽選データをリセットしました！**\n参加者リストを空にし、景品の割り当て番号をクリアしました。";
+  const prizeListText = await getPrizeListText(db);
+  return [
+    "🧹 **抽選データをリセットしました！**",
+    "参加者リストを空にし、景品の割り当て番号をクリアしました。",
+    "",
+    "🎁 **現在の景品一覧**",
+    prizeListText,
+  ].join("\n");
 }
 
 async function verifySig(pubHex, sigHex, ts, body) {

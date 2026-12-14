@@ -105,3 +105,4 @@ function hexToBytes(hex) {
   for (let i = 0; i < out.length; i++) out[i] = parseInt(c.substr(i * 2, 2), 16);
   return out;
 }
+

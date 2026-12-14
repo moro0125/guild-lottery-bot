@@ -120,7 +120,7 @@ async function drawPrizes(db) {
     ...prizes.map((p, i) => db.prepare("UPDATE prizes SET winning_number = ? WHERE id = ?").bind(nums[i], p.id)),
   ];
   await db.batch(stmts);
-  return `🎲 1〜25の景品 **${prizes.length}件** に1〜${prizes.length}を割り当てました（26〜30は対象外）。「結果発表」を押してください。`;
+  return "🎲 景品に採番しました。結果発表を押してください。";
 }
 
 async function announce(db) {
@@ -135,7 +135,7 @@ async function announce(db) {
   for (const u of users) {
     const n = Number(u.assigned_number);
     const prize = map.get(n);
-    lines.push(prize ? `・番号 **【${n}】** ${u.username} → **${prize}** 🎉` : `・番号 **【${n}】** ${u.username} → 今回は景品なし（ハズレ）`);
+    lines.push(prize ? `・番号 **【${n}】** ${u.username} → **${prize}** 🎉` : `・番号 **【${n}】** ${u.username} → 今回は該当なし（おつかれさまでした！）`);
   }
   const allPrizesText = await getPrizeListText(db);
   lines.push("", "📜 **全景品一覧（シークレット・ネタ枠含む）**", allPrizesText);

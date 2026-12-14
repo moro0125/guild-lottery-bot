@@ -36,7 +36,7 @@ export default {
             ],
           }],
         },
-      });
+      }, false);
     }
 
     if (inter.type === 3) {
@@ -69,8 +69,8 @@ function isAdmin(inter) {
   }
 }
 
-function res(obj) {
-  if (obj && obj.type === 4 && obj.data && !obj.data.flags) {
+function res(obj, ephemeral = true) {
+  if (ephemeral && obj && obj.type === 4 && obj.data && !obj.data.flags) {
     obj.data.flags = 64;
   }
   return new Response(JSON.stringify(obj), {

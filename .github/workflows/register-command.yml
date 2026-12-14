@@ -1,0 +1,18 @@
+name: Register lottery_setup
+
+on:
+  workflow_dispatch:
+
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Register global slash command
+        env:
+          BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: |
+          curl -sS -X POST "https://discord.com/api/v10/applications/1582030057638068257/commands" \
+            -H "Authorization: Bot ${BOT_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d '{"name":"lottery_setup","description":"ギルドプレゼント抽選会のパネルを表示します","type":1}'
+          echo ""

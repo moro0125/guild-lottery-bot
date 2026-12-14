@@ -13,7 +13,7 @@ export default {
     if (inter.type === 1) return res({ type: 1 });
 
     if (inter.type === 2 && inter.data?.name === "lottery_setup") {
-      const prizeListText = await getPrizeListText(env.DB);
+      const prizeListText = await getPrizeListText(env.DB, 20);
       return res({
         type: 4,
         data: {
@@ -23,7 +23,7 @@ export default {
             "・管理者：「景品に数字を抽選」→「結果発表」",
             "・次回の準備：「抽選リセット」（管理者のみ）",
             "",
-            "🎁 **今回の景品一覧**",
+            "🎁 **景品一覧（1〜20＋シークレット）**",
             prizeListText,
           ].join("\n"),
           components: [{
@@ -79,11 +79,17 @@ function res(obj) {
   });
 }
 
-async function getPrizeListText(db) {
+async function getPrizeListText(db, limit = null) {
   const r = await db.prepare("SELECT id, prize_name FROM prizes ORDER BY id ASC").all();
   const prizes = r.results || [];
   if (!prizes.length) return "※ まだ景品が登録されていません。";
-  return prizes.map((p, idx) => `${idx + 1}. ${p.prize_name}`).join("\n");
+  if (!limit || prizes.length <= limit) {
+    return prizes.map((p, idx) => `${idx + 1}. ${p.prize_name}`).join("\n");
+  }
+  const visible = prizes.slice(0, limit).map((p, idx) => `${idx + 1}. ${p.prize_name}`);
+  const hiddenCount = prizes.length - limit;
+  visible.push(`シークレット × ${hiddenCount}`);
+  return visible.join("\n");
 }
 
 async function join(db, uid, name, max) {
@@ -101,9 +107,10 @@ async function join(db, uid, name, max) {
 }
 
 async function drawPrizes(db) {
-  const r = await db.prepare("SELECT id, prize_name FROM prizes ORDER BY id ASC").all();
+  const r = await db.prepare("SELECT id, prize_name FROM prizes WHERE id <= 25 ORDER BY id ASC").all();
   const prizes = r.results || [];
-  if (!prizes.length) return "⚠️ `prizes` テーブルに景品がありません。";
+  if (!prizes.length) return "⚠️ 採番対象の景品がありません。";
+  await db.prepare("UPDATE prizes SET winning_number = NULL WHERE id > 25").run();
   const nums = Array.from({ length: prizes.length }, (_, i) => i + 1);
   for (let i = nums.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -112,7 +119,7 @@ async function drawPrizes(db) {
   for (let i = 0; i < prizes.length; i++) {
     await db.prepare("UPDATE prizes SET winning_number = ? WHERE id = ?").bind(nums[i], prizes[i].id).run();
   }
-  return `🎲 景品 **${prizes.length}件** に1〜${prizes.length}を割り当てました！「結果発表」を押してください。`;
+  return `🎲 1〜25の景品 **${prizes.length}件** に1〜${prizes.length}を割り当てました（26〜30は対象外）。「結果発表」を押してください。`;
 }
 
 async function announce(db) {
@@ -129,18 +136,20 @@ async function announce(db) {
     const prize = map.get(n);
     lines.push(prize ? `・番号 **【${n}】** ${u.username} → **${prize}** 🎉` : `・番号 **【${n}】** ${u.username} → 今回は景品なし（ハズレ）`);
   }
+  const allPrizesText = await getPrizeListText(db);
+  lines.push("", "📜 **全景品一覧（シークレット・ネタ枠含む）**", allPrizesText);
   return lines.join("\n");
 }
 
 async function resetLottery(db) {
   await db.prepare("DELETE FROM participants").run();
   await db.prepare("UPDATE prizes SET winning_number = NULL").run();
-  const prizeListText = await getPrizeListText(db);
+  const prizeListText = await getPrizeListText(db, 20);
   return [
     "🧹 **抽選データをリセットしました！**",
     "参加者リストを空にし、景品の割り当て番号をクリアしました。",
     "",
-    "🎁 **現在の景品一覧**",
+    "🎁 **景品一覧（1〜20＋シークレット）**",
     prizeListText,
   ].join("\n");
 }
